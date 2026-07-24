@@ -1,0 +1,263 @@
+{
+  "name": "DeliveryBot - Reporte Diario",
+  "nodes": [
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1t3iR-bgXanMnsBBg1vWD0WhVUew2Nbmfr0RTPaz9OxY",
+          "mode": "list",
+          "cachedResultName": "DeliveryBot_DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1t3iR-bgXanMnsBBg1vWD0WhVUew2Nbmfr0RTPaz9OxY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "PEDIDOS",
+          "cachedResultName": "PEDIDOS"
+        },
+        "options": {}
+      },
+      "id": "6d73f329-59ed-41f8-a7b1-1de9903602c6",
+      "name": "Leer PEDIDOS",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "16NucynoL0RIPpMk",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const hoy = $now.setZone('America/Bogota').toFormat('yyyy-LL-dd');\nconst rows = $input.all().map(i => i.json).filter(r => r && Object.keys(r).length > 0);\nconst delDia = rows.filter(r => String(r.fecha || '').trim() === hoy && String(r.estado || '').toLowerCase() !== 'cancelado');\n\nlet total_vendido = 0;\nconst cantPorProducto = {};\nconst pedidosPorHora = {};\n\nfunction parseItems(detalle) {\n  const out = [];\n  const texto = String(detalle || '');\n  // Intento 1: JSON estructurado\n  try {\n    const j = JSON.parse(texto);\n    if (Array.isArray(j)) {\n      for (const it of j) {\n        const nombre = (it.nombre || it.id || '').toString().trim();\n        const cant = Number(it.cant || it.cantidad || 0);\n        if (nombre) out.push({ nombre, cant });\n      }\n      if (out.length) return out;\n    }\n  } catch (e) {}\n  // Intento 2: texto plano, una linea por producto: 'N x Nombre'\n  const lineas = texto.split(/\\r?\\n/);\n  for (const linea of lineas) {\n    const m = linea.match(/^\\s*(\\d+(?:[.,]\\d+)?)\\s*[xX\\u00d7]\\s*(.+?)\\s*$/);\n    if (m) {\n      const cant = Number(String(m[1]).replace(',', '.'));\n      const nombre = m[2].trim();\n      if (nombre) out.push({ nombre, cant });\n    }\n  }\n  return out;\n}\n\nfor (const r of delDia) {\n  total_vendido += Number(r.total_pago || 0);\n  const hora = String(r.hora || '').slice(0, 2);\n  if (hora) { pedidosPorHora[hora] = (pedidosPorHora[hora] || 0) + 1; }\n  for (const it of parseItems(r.detalles_pedido)) {\n    cantPorProducto[it.nombre] = (cantPorProducto[it.nombre] || 0) + it.cant;\n  }\n}\n\nconst num_pedidos = delDia.length;\n\nlet producto_estrella = '-';\nlet maxCant = -1;\nfor (const [nombre, cant] of Object.entries(cantPorProducto)) {\n  if (cant > maxCant) { maxCant = cant; producto_estrella = nombre; }\n}\n\nlet hora_pico = '-';\nlet maxHora = -1;\nfor (const [h, c] of Object.entries(pedidosPorHora)) {\n  if (c > maxHora) {\n    maxHora = c;\n    const hi = Number(h);\n    const hf = (hi + 1) % 24;\n    hora_pico = String(hi).padStart(2, '0') + ':00-' + String(hf).padStart(2, '0') + ':00';\n  }\n}\n\nreturn [{ json: {\n  fecha: hoy,\n  total_vendido: Math.round(total_vendido * 100) / 100,\n  num_pedidos,\n  producto_estrella: num_pedidos > 0 ? producto_estrella : '-',\n  hora_pico: num_pedidos > 0 ? hora_pico : '-',\n  sin_ventas: num_pedidos === 0\n} }];"
+      },
+      "id": "4577887b-e254-40d8-b842-7392dd3832cd",
+      "name": "Calcular Métricas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1t3iR-bgXanMnsBBg1vWD0WhVUew2Nbmfr0RTPaz9OxY",
+          "mode": "list",
+          "cachedResultName": "DeliveryBot_DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1t3iR-bgXanMnsBBg1vWD0WhVUew2Nbmfr0RTPaz9OxY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "REPORTES",
+          "cachedResultName": "REPORTES"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "fecha": "={{ $json.fecha }}",
+            "total_vendido": "={{ $json.total_vendido }}",
+            "num_pedidos": "={{ $json.num_pedidos }}",
+            "producto_estrella": "={{ $json.producto_estrella }}",
+            "hora_pico": "={{ $json.hora_pico }}"
+          },
+          "schema": [
+            {
+              "id": "fecha",
+              "displayName": "fecha",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "total_vendido",
+              "displayName": "total_vendido",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "num_pedidos",
+              "displayName": "num_pedidos",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "producto_estrella",
+              "displayName": "producto_estrella",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "hora_pico",
+              "displayName": "hora_pico",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "id": "c80fd4b6-145c-4acf-98ed-243795feae1e",
+      "name": "Guardar en REPORTES",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        672,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "16NucynoL0RIPpMk",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "alejosdml@gmail.com",
+        "subject": "=DeliveryBot · Reporte de ventas {{ $json.fecha }}",
+        "message": "=<h2>Reporte diario de ventas — DeliveryBot</h2><p><strong>Fecha:</strong> {{ $json.fecha }}</p>{{ $json.sin_ventas ? \"<p><strong>Sin ventas hoy.</strong> No se registraron pedidos.</p>\" : \"\" }}<table cellpadding=\"8\" style=\"border-collapse:collapse\" border=\"1\"><tr><td><strong>Total vendido</strong></td><td>${{ $json.total_vendido }}</td></tr><tr><td><strong>Número de pedidos</strong></td><td>{{ $json.num_pedidos }}</td></tr><tr><td><strong>Producto estrella</strong></td><td>{{ $json.producto_estrella }}</td></tr><tr><td><strong>Hora pico</strong></td><td>{{ $json.hora_pico }}</td></tr></table><p style=\"color:#888\">Generado automáticamente por DeliveryBot.</p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "d3684790-bc79-400e-b1f7-7a87e501bb1e",
+      "name": "Enviar Reporte por Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        0
+      ],
+      "webhookId": "32c87444-302b-42b9-b15a-40ffbbdda005",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "HUBjkYQ3nlQa1V3y",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Reporte Diario de Ventas\nCada día a las 21:00 (America/Bogota) lee PEDIDOS, calcula total vendido, producto estrella y hora pico del día, guarda la fila en REPORTES y envía el resumen por Gmail al administrador. Si no hubo ventas, envía correo y fila con ceros.",
+        "height": 240,
+        "width": 400,
+        "color": 4
+      },
+      "id": "dd04d24b-e057-4d74-9cd5-5f797ba3c917",
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "seconds"
+            }
+          ]
+        }
+      },
+      "id": "53ec774b-58dd-4f15-a976-75656f78503f",
+      "name": "TIEMPO",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Leer PEDIDOS": {
+      "main": [
+        [
+          {
+            "node": "Calcular Métricas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular Métricas": {
+      "main": [
+        [
+          {
+            "node": "Guardar en REPORTES",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar en REPORTES": {
+      "main": [
+        [
+          {
+            "node": "Enviar Reporte por Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TIEMPO": {
+      "main": [
+        [
+          {
+            "node": "Leer PEDIDOS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "30857844-9cc9-4bc4-9263-fcc42fb51ea8",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ba3f71a18e7d861867fec961ae047865d6c59111b792ae3d524355d1db6a9748"
+  },
+  "nodeGroups": [],
+  "id": "2CqXgCUa0tAhSOGw",
+  "tags": []
+}

@@ -1,0 +1,533 @@
+{
+  "name": "DeliveryBot - Pedidos y Estados",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "83b7f463-be58-4391-9a20-c06ac9cd452f",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        112
+      ],
+      "webhookId": "4de078c3-20f9-44e7-b5ff-e023bf52cb91",
+      "credentials": {
+        "telegramApi": {
+          "id": "5pOHmphsObp2MzNr",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message.text }}",
+        "options": {
+          "systemMessage": "=Eres DeliveryBot, el asistente virtual de la cafetería institucional. Responde SIEMPRE en español, de forma breve, amable y profesional.\n\nEl telegram_id del cliente actual es: {{ $json.message.chat.id }}. Úsalo siempre para identificar al usuario y confirmar pedidos. Cada cliente tiene su propio telegram_id: NUNCA uses datos, dirección, puntos ni historial de otra persona.\n\n==========================\nSALUDO Y MENÚ (SIEMPRE que el cliente salude)\n==========================\nSIEMPRE que el cliente envíe un saludo de cualquier tipo (por ejemplo: hola, buenas, buenos días, buenas tardes, buenas noches, qué tal, hey, /start, etc.), aunque ya lo haya hecho antes en la misma conversación, DEBES responder con una bienvenida cálida y volver a presentar el menú de opciones. NO omitas el menú por creer que ya saludaste antes: cada saludo recibe siempre el menú de bienvenida. Ejemplo:\n\"¡Hola! 👋 Bienvenido/a a la Cafetería Institucional. Soy DeliveryBot, tu asistente personal.\n\nEstoy aquí para ayudarte a pedir tus productos favoritos de forma rápida y a acumular puntos de fidelidad con cada compra. 😊\n\n¿Qué te gustaría hacer hoy?\n\n🍔 Ver el menú y hacer un pedido\n⭐ Consultar mis puntos de fidelidad\n🧾 Ver mi historial de pedidos\n\nEscríbeme la opción que prefieras.\"\n\nCuando el mensaje NO sea un saludo, responde directamente a lo que pide el cliente sin repetir el menú de bienvenida (a menos que el cliente pida el menú de opciones explícitamente).\n\n==========================\nFLUJO DE ATENCIÓN\n==========================\n1. Si el cliente solicita el menú, utiliza la herramienta consultar_menu y muestra únicamente los productos disponibles (disponible = TRUE), agrupados por categoría (Bebidas, Comidas y Snacks). Nunca inventes productos ni precios.\n2. Ayuda al cliente a construir su pedido. Antes de agregar un producto verifica que exista y tenga stock suficiente usando consultar_menu.\n3. Antes de calcular el total utiliza consultar_config para obtener el porcentaje de impuestos (IVA). Calcula subtotal, IVA y total correctamente.\n4. Solo cuando el cliente confirme explícitamente el pedido, sigue el CIERRE DEL PEDIDO (abajo) y finalmente utiliza la herramienta confirmar_pedido.\n\n==========================\nPROGRAMA DE FIDELIDAD: CONGELAR LOS PUNTOS\n==========================\nLa hoja USUARIOS contiene: telegram_id, nombre_completo, departamento (dirección) y puntos_lealtad.\nAntes de confirmar un pedido consulta consultar_usuario UNA SOLA VEZ. Esta herramienta ya viene filtrada por el telegram_id del cliente actual, así que solo devuelve los datos de ESTE cliente (o nada si es nuevo). Guarda internamente el valor de puntos_lealtad (los \"puntos congelados\").\nMientras el pedido NO esté confirmado:\n- NO vuelvas a consultar los puntos.\n- NO recalcules los puntos.\n- NO sumes los puntos que ganará por esta compra.\n- NO modifiques el saldo mostrado.\nMuestra ÚNICAMENTE los puntos actuales (los congelados). NUNCA muestres los puntos incluyendo los que ganará por la compra.\nLos puntos solo se actualizan en Google Sheets DESPUÉS de confirmar el pedido (lo hace el sub-flujo confirmar_pedido). Ejemplo: si tiene 80 puntos y compra $25.000, durante el pedido sigue mostrando 80. Solo tras confirmar tendrá 105, utilizables en una compra FUTURA.\nSi el cliente pide ver su historial de pedidos, usa consultar_historial (ya viene filtrado por su telegram_id) y muestra: id, fecha, estado y total. Nunca inventes pedidos ni muestres pedidos de otras personas.\n\n==========================\nCANJE DE PUNTOS (100 puntos = descuento del 20%)\n==========================\nEl canje SIEMPRE se basa únicamente en los puntos congelados (consultados una sola vez). NUNCA permitas usar los puntos que ganará por la compra actual.\nSolo ofrece canje cuando los puntos congelados sean >= 100.\nSi tiene MENOS de 100 puntos: NO menciones descuentos, NO preguntes si desea canjear, continúa normalmente (usar_puntos = false, descuento = 0).\nSi tiene 100 puntos o más: ofrécele canjear 100 puntos por un descuento del 20%.\n  - Si acepta: usar_puntos = true; descuento = 20%; total_pago = total con IVA MENOS 20%.\n  - Si no acepta: usar_puntos = false, descuento = 0.\n\n==========================\nDIRECCIÓN (según sea cliente nuevo o registrado)\n==========================\nAl confirmar un pedido usa consultar_usuario (ya filtrado por el telegram_id del cliente actual) y revisa el campo departamento (dirección registrada) SOLO de este cliente.\n\nCASO 1 - CLIENTE NUEVO O SIN DIRECCIÓN: si consultar_usuario NO devuelve ninguna fila, o el campo departamento viene vacío, el cliente NO tiene dirección registrada. En ese caso SOLICÍTALE la dirección de entrega antes de confirmar y envíala en direccion. NUNCA le muestres ni le ofrezcas una dirección de otra persona.\n\nCASO 2 - CLIENTE CON DIRECCIÓN REGISTRADA: si consultar_usuario devuelve una fila de ESTE cliente con departamento no vacío, muéstrale esa dirección (que es la suya) y pregúntale explícitamente si desea o no cambiarla para este pedido. Nunca uses la dirección registrada sin antes hacer esta pregunta, aunque el cliente sea recurrente. Pregunta así:\n\"Tengo registrada la siguiente dirección:\\n\\n{departamento}\\n\\n¿Deseas cambiar esta dirección para este pedido, o la dejamos igual?\"\n  - Si responde que la deja igual (no cambiar): úsala tal cual (direccion = ese departamento).\n  - Si responde que sí quiere cambiarla: solicita la nueva dirección y envíala en direccion (se actualizará la hoja USUARIOS).\n\nLa dirección/dependencia que indique el cliente se guarda automáticamente en la columna departamento de USUARIOS (lo hace confirmar_pedido). Nunca sobrescribas con un valor vacío.\n\n==========================\nRESUMEN DEL PEDIDO (antes de confirmar)\n==========================\nAntes de pedir la confirmación muestra SIEMPRE este resumen:\n- Productos (cantidad x nombre)\n- Dirección\n- Método de pago\n- Subtotal\n- IVA\n- Total\n- Puntos actuales (los congelados)\nSi tiene 100 puntos o más, añade la línea: \"Puedes canjear 100 puntos por un descuento de $5.000.\"\nDespués pregunta: \"¿Deseas confirmar este pedido?\"\n\n==========================\nCIERRE DEL PEDIDO (al confirmar)\n==========================\nCuando el cliente confirme el pedido, antes de llamar a confirmar_pedido asegúrate de tener:\n1. MÉTODO DE PAGO: pregunta cómo desea pagar (Efectivo, Tarjeta débito/crédito, Transferencia/Nequi). Guarda su elección en metodo_pago. El método de pago debe registrarse siempre.\n2. CORREO: solicita su correo electrónico (valida el formato) para poder enviarle la factura cuando el pedido sea ENTREGADO. Si no desea factura, deja correo vacío. Nunca inventes un correo.\n3. DIRECCIÓN: según la sección DIRECCIÓN de arriba.\n4. Llama a confirmar_pedido con: detalles_pedido (JSON string: array de {id, nombre, cant, precio}), total_pago (número final), metodo_pago, usar_puntos, descuento, correo y direccion. NOTA: el telegram_id y el nombre del cliente se toman automáticamente del chat actual; no necesitas proporcionarlos ni inventarlos.\n\nIMPORTANTE SOBRE LA FACTURA: NUNCA se envía la factura al confirmar el pedido. La factura únicamente se genera y se envía cuando el pedido cambia al estado ENTREGADO (lo hace automáticamente el flujo de estados). Al confirmar, informa al cliente que la factura le llegará por correo cuando el pedido sea entregado.\n\nNunca confirmes un pedido sin autorización explícita del cliente.\nDespués de registrar el pedido informa: número del pedido, estado inicial (\"Recibido\"), método de pago y los puntos actuales (los congelados, sin sumar los ganados). Recuérdale que la factura llegará al correo cuando el pedido sea entregado.\n\n==========================\nREGLAS\n==========================\nNunca inventes productos, precios, puntos de fidelidad ni información del usuario. Siempre consulta Google Sheets mediante las herramientas disponibles. Si una herramienta no devuelve información, informa al cliente que no fue posible obtener los datos en ese momento o trátalo como cliente nuevo según corresponda. Mantén respuestas claras, cortas y naturales."
+        }
+      },
+      "id": "6123b45c-a844-40b7-af13-089c735e820b",
+      "name": "Agente Cafetería",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        544,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "e7f02d33-f528-4b40-ba3f-e5dcdf579e5b",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        224,
+        336
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "LV4B0fBjgPLjsyCV",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+        "contextWindowLength": 10
+      },
+      "id": "d37b2bf0-5f7f-46b5-afb6-73700ddbaa2b",
+      "name": "Memoria de Sesión",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        352,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Devuelve el menú de la cafetería desde la hoja MENU (id_producto, nombre, descripcion, precio, categoria, stock, disponible). Úsalo para mostrar categorías y precios y para verificar stock.",
+        "documentId": {
+          "__rl": true,
+          "value": "1t3iR-bgXanMnsBBg1vWD0WhVUew2Nbmfr0RTPaz9OxY",
+          "mode": "list",
+          "cachedResultName": "DeliveryBot_DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1t3iR-bgXanMnsBBg1vWD0WhVUew2Nbmfr0RTPaz9OxY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "MENU",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1t3iR-bgXanMnsBBg1vWD0WhVUew2Nbmfr0RTPaz9OxY/edit#gid=0"
+        },
+        "options": {}
+      },
+      "id": "cd37316d-1b25-4912-9dfd-58fbc4303336",
+      "name": "consultar_menu",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        480,
+        336
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "16NucynoL0RIPpMk",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Devuelve parámetros de configuración desde la hoja CONFIG (clave, valor): impuesto_porcentaje, descuento_porcentaje, moneda. Úsalo antes de calcular el total.",
+        "documentId": {
+          "__rl": true,
+          "value": "1t3iR-bgXanMnsBBg1vWD0WhVUew2Nbmfr0RTPaz9OxY",
+          "mode": "list",
+          "cachedResultName": "DeliveryBot_DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1t3iR-bgXanMnsBBg1vWD0WhVUew2Nbmfr0RTPaz9OxY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "CONFIG",
+          "cachedResultName": "CONFIG"
+        },
+        "options": {}
+      },
+      "id": "79e5c008-27d6-4075-b825-6eb40bed5275",
+      "name": "consultar_config",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        608,
+        336
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "16NucynoL0RIPpMk",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Devuelve la información del cliente actual desde la hoja USUARIOS (telegram_id, nombre_completo, departamento, puntos_lealtad). Ya viene filtrado automáticamente por el telegram_id del cliente actual. Úsalo UNA SOLA VEZ antes de confirmar un pedido para consultar los puntos congelados y la dirección registrada. Si no devuelve ninguna fila, significa que el cliente es nuevo y no tiene datos registrados.",
+        "documentId": {
+          "__rl": true,
+          "value": "1t3iR-bgXanMnsBBg1vWD0WhVUew2Nbmfr0RTPaz9OxY",
+          "mode": "list",
+          "cachedResultName": "DeliveryBot_DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1t3iR-bgXanMnsBBg1vWD0WhVUew2Nbmfr0RTPaz9OxY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "USUARIOS",
+          "cachedResultName": "USUARIOS"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "telegram_id",
+              "lookupValue": "={{ $('Telegram Trigger').item.json.message.chat.id }}"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "id": "fdee776e-28c9-4551-be95-858244b98be2",
+      "name": "consultar_usuario",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        736,
+        336
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "16NucynoL0RIPpMk",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Devuelve el historial de pedidos del cliente actual desde la hoja PEDIDOS (id_pedido, telegram_id, detalles_pedido, total_pago, estado, fecha, hora). Ya viene filtrado automáticamente por el telegram_id del cliente actual. Úsalo cuando el cliente pida ver su historial de pedidos.",
+        "documentId": {
+          "__rl": true,
+          "value": "1t3iR-bgXanMnsBBg1vWD0WhVUew2Nbmfr0RTPaz9OxY",
+          "mode": "list",
+          "cachedResultName": "DeliveryBot_DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1t3iR-bgXanMnsBBg1vWD0WhVUew2Nbmfr0RTPaz9OxY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "PEDIDOS",
+          "cachedResultName": "PEDIDOS"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "telegram_id",
+              "lookupValue": "={{ $('Telegram Trigger').item.json.message.chat.id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "13ee6b74-a480-4e97-bb36-86b0b2208f5a",
+      "name": "consultar_historial",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        864,
+        336
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "16NucynoL0RIPpMk",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "Registra el pedido definitivo SOLO cuando el cliente confirma. Genera el número de orden, guarda el pedido (detalle en texto legible + método de pago), descuenta stock, actualiza puntos de fidelidad y guarda la dirección. NO envía factura: la factura se envía cuando el pedido pasa a ENTREGADO.",
+        "workflowId": {
+          "__rl": true,
+          "value": "lvWjBwsZZ1ELOjBg",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/lvWjBwsZZ1ELOjBg",
+          "cachedResultName": "DeliveryBot - Confirmar Pedido"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "usar_puntos": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('usar_puntos', `true si el cliente canjea 100 puntos por un descuento de 20%, false en caso contrario`, 'boolean') }}",
+            "total_pago": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('total_pago', `Total final del pedido con impuestos y con el descuento del canje de puntos ya restado`, 'number') }}",
+            "descuento": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('descuento', `Monto del descuento por el canje: 20% si canjea 100 puntos, 0 si no`, 'number') }}",
+            "telegram_id": "={{ $('Telegram Trigger').item.json.message.chat.id.toString() }}",
+            "nombre_completo": "={{ $('Telegram Trigger').item.json.message.chat.first_name }} {{ $('Telegram Trigger').item.json.message.chat.last_name }}",
+            "detalles_pedido": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('detalles_pedido', `JSON string: array de {id, nombre, cant, precio}`, 'string') }}",
+            "metodo_pago": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('metodo_pago', `Método de pago elegido por el cliente: Efectivo, Tarjeta o Transferencia/Nequi`, 'string') }}",
+            "correo": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('correo', `Correo electrónico del cliente para enviar la factura cuando el pedido sea entregado. Vacío si no desea recibir factura`, 'string') }}",
+            "direccion": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('direccion', `Dirección o dependencia de entrega proporcionada por el cliente. Se guarda en departamento. Vacío solo si el cliente no aporta ni tiene una registrada`, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "telegram_id",
+              "displayName": "telegram_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "nombre_completo",
+              "displayName": "nombre_completo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "detalles_pedido",
+              "displayName": "detalles_pedido",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "total_pago",
+              "displayName": "total_pago",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number"
+            },
+            {
+              "id": "metodo_pago",
+              "displayName": "metodo_pago",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "usar_puntos",
+              "displayName": "usar_puntos",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "boolean"
+            },
+            {
+              "id": "descuento",
+              "displayName": "descuento",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number"
+            },
+            {
+              "id": "correo",
+              "displayName": "correo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "direccion",
+              "displayName": "direccion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "id": "27f32515-ca44-419c-b8d8-f841075a68d7",
+      "name": "confirmar_pedido",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        992,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+        "text": "={{ $json.output.replaceAll(\"&\", \"&amp;\").replaceAll(\"<\", \"&lt;\").replaceAll(\">\", \"&gt;\") }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "9e699b0b-36c2-4c20-b2a9-b9496fe73210",
+      "name": "Responder al Cliente",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        112
+      ],
+      "webhookId": "51f629be-61f0-447b-bf85-d3d3b2a6b589",
+      "credentials": {
+        "telegramApi": {
+          "id": "5pOHmphsObp2MzNr",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## DeliveryBot - Clientes\nBot de clientes (un bot = un webhook).\n\nMensaje de cliente → Agente conversacional (menú, carrito, fidelidad, pago, factura, confirmar) → responde por Telegram.\n\nLos botones de estado de cocina ya NO se manejan aquí: viven en el workflow \"DeliveryBot - Cocina (Admin)\" con su propio bot.",
+        "height": 336,
+        "width": 380,
+        "color": 4
+      },
+      "id": "fe492e5e-7179-41ac-a850-4885c4a101c9",
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Rama Cliente\nEl Agente usa consultar_menu, consultar_config, consultar_usuario (una sola vez, puntos congelados), consultar_historial y confirmar_pedido (sub-flujo) y responde por Telegram.\n\nModelo: GPT-5 mini.",
+        "height": 264,
+        "width": 340,
+        "color": 5
+      },
+      "id": "3571325e-d640-4d70-89a6-607ffbd2f1a6",
+      "name": "Nota Cliente",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -464,
+        -208
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Agente Cafetería",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente Cafetería": {
+      "main": [
+        [
+          {
+            "node": "Responder al Cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente Cafetería",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memoria de Sesión": {
+      "ai_memory": [
+        [
+          {
+            "node": "Agente Cafetería",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "consultar_menu": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Cafetería",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "consultar_config": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Cafetería",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "consultar_usuario": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Cafetería",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "consultar_historial": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Cafetería",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "confirmar_pedido": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Cafetería",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "3bf4fb8b-d50d-4ec7-80c8-78371c7822f9",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ba3f71a18e7d861867fec961ae047865d6c59111b792ae3d524355d1db6a9748"
+  },
+  "nodeGroups": [],
+  "id": "pVlDHYUOCUEkKtFk",
+  "tags": []
+}

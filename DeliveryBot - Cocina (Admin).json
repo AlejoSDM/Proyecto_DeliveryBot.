@@ -1,0 +1,745 @@
+{
+  "name": "DeliveryBot - Cocina (Admin)",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message",
+          "callback_query"
+        ],
+        "additionalFields": {}
+      },
+      "id": "72166151-a633-41c3-8337-0d075139f72c",
+      "name": "Telegram Trigger Cocina",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -2240,
+        96
+      ],
+      "webhookId": "94b63fe6-687d-462e-9fc7-b203a49da620",
+      "credentials": {
+        "telegramApi": {
+          "id": "cFYLE2K9qoHlYkrN",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cb",
+              "leftValue": "={{ $json.callback_query }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f0f7766c-baa1-4e58-9680-ec9c5662c6f6",
+      "name": "¿Es botón de estado?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -2016,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cq = $json.callback_query || {};\nconst data = cq.data || '';\nconst parts = data.split('|');\nif (parts[0] !== 'set' || parts.length < 4) { return []; }\nreturn [{ json: {\n  accion: parts[0],\n  estado: parts[1],\n  id_pedido: parts[2],\n  cliente_id: parts[3],\n  query_id: cq.id || ''\n} }];"
+      },
+      "id": "e8ed6dbe-4ce2-4d2c-a1af-0688b23f52e7",
+      "name": "Parsear Callback",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1792,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "callback",
+        "queryId": "={{ $('Parsear Callback').first().json.query_id }}",
+        "additionalFields": {
+          "text": "=Estado actualizado a {{ $('Parsear Callback').first().json.estado }}"
+        }
+      },
+      "id": "f29f94a3-d4da-4d99-b620-9dfb91087c4c",
+      "name": "Confirmar a Cocina",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -1568,
+        96
+      ],
+      "webhookId": "3ec08ea5-61b9-44f2-8648-77085d7ec08e",
+      "credentials": {
+        "telegramApi": {
+          "id": "cFYLE2K9qoHlYkrN",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1t3iR-bgXanMnsBBg1vWD0WhVUew2Nbmfr0RTPaz9OxY",
+          "mode": "list",
+          "cachedResultName": "DeliveryBot_DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1t3iR-bgXanMnsBBg1vWD0WhVUew2Nbmfr0RTPaz9OxY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "PEDIDOS",
+          "cachedResultName": "PEDIDOS"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id_pedido": "={{ $('Parsear Callback').first().json.id_pedido }}",
+            "estado": "={{ $('Parsear Callback').first().json.estado }}",
+            "row_number": 0,
+            "telegram_id": "={{ $('Telegram Trigger Cocina').item.json.callback_query.from.id }}"
+          },
+          "matchingColumns": [
+            "id_pedido"
+          ],
+          "schema": [
+            {
+              "id": "id_pedido",
+              "displayName": "id_pedido",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "telegram_id",
+              "displayName": "telegram_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "detalles_pedido",
+              "displayName": "detalles_pedido",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "total_pago",
+              "displayName": "total_pago",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "fecha",
+              "displayName": "fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "hora",
+              "displayName": "hora",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "metodo_pago",
+              "displayName": "metodo_pago",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "242ba77b-3797-43cd-93d0-99556eb1a98f",
+      "name": "Actualizar estado PEDIDOS",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -1344,
+        96
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "16NucynoL0RIPpMk",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1t3iR-bgXanMnsBBg1vWD0WhVUew2Nbmfr0RTPaz9OxY",
+          "mode": "list",
+          "cachedResultName": "DeliveryBot_DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1t3iR-bgXanMnsBBg1vWD0WhVUew2Nbmfr0RTPaz9OxY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "SESSIONS",
+          "cachedResultName": "SESSIONS"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "telegram_id": "={{ $('Parsear Callback').first().json.cliente_id }}",
+            "pantalla_actual": "=pedido_{{ $('Parsear Callback').first().json.estado }}",
+            "ultimo_cambio": "={{ $now.setZone('America/Bogota').toFormat('yyyy-LL-dd HH:mm') }}"
+          },
+          "matchingColumns": [
+            "telegram_id"
+          ],
+          "schema": [
+            {
+              "id": "telegram_id",
+              "displayName": "telegram_id",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "pantalla_actual",
+              "displayName": "pantalla_actual",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "carrito_temporal",
+              "displayName": "carrito_temporal",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "ultimo_cambio",
+              "displayName": "ultimo_cambio",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "416a46e4-c46d-4d07-850f-005043e633dc",
+      "name": "Actualizar SESSIONS estado",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -1120,
+        96
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "16NucynoL0RIPpMk",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Parsear Callback').first().json.cliente_id }}",
+        "text": "=🔔 Tu pedido {{ $('Parsear Callback').first().json.id_pedido }} está ahora en estado: *{{ $('Parsear Callback').first().json.estado }}*",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "5d4e1c09-4827-49c7-9ac7-8ae285c29c7a",
+      "name": "Notificar al Cliente",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -896,
+        96
+      ],
+      "webhookId": "ba24358a-fbab-4739-992a-e3146a2454c6",
+      "credentials": {
+        "telegramApi": {
+          "id": "5pOHmphsObp2MzNr",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "ent",
+              "leftValue": "={{ $('Parsear Callback').first().json.estado }}",
+              "rightValue": "Entregado",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "902187f1-4ce6-4ff1-8084-75f467e62e7e",
+      "name": "¿Estado Entregado?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -672,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1t3iR-bgXanMnsBBg1vWD0WhVUew2Nbmfr0RTPaz9OxY",
+          "mode": "list",
+          "cachedResultName": "DeliveryBot_DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1t3iR-bgXanMnsBBg1vWD0WhVUew2Nbmfr0RTPaz9OxY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "PEDIDOS",
+          "cachedResultName": "PEDIDOS"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "id_pedido",
+              "lookupValue": "={{ $('Parsear Callback').first().json.id_pedido }}"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "id": "ff4ec591-1eff-4385-a362-34f7b6161379",
+      "name": "Leer pedido PEDIDOS",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -448,
+        96
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "16NucynoL0RIPpMk",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1t3iR-bgXanMnsBBg1vWD0WhVUew2Nbmfr0RTPaz9OxY",
+          "mode": "list",
+          "cachedResultName": "DeliveryBot_DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1t3iR-bgXanMnsBBg1vWD0WhVUew2Nbmfr0RTPaz9OxY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "USUARIOS",
+          "cachedResultName": "USUARIOS"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "telegram_id",
+              "lookupValue": "={{ $('Parsear Callback').first().json.cliente_id }}"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "id": "c56d4971-a339-45aa-839e-25e61af6de80",
+      "name": "Leer puntos cliente",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -224,
+        96
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "16NucynoL0RIPpMk",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Parsear Callback').first().json.cliente_id }}",
+        "text": "=🙏 ¡Gracias por preferirnos! Tu pedido {{ $('Parsear Callback').first().json.id_pedido }} fue entregado.\n\n⭐ Tus puntos de fidelidad ahora son: *{{ $('Leer puntos cliente').first().json.puntos_lealtad }}*",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "97ba5e5c-634e-4867-8b80-1817e7a6698e",
+      "name": "Agradecer al Cliente",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "30999b95-d705-47e7-9e6e-4169b40950f1",
+      "credentials": {
+        "telegramApi": {
+          "id": "5pOHmphsObp2MzNr",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "correo",
+              "leftValue": "={{ $('Leer puntos cliente').first().json.correo }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9ab4277f-47c6-4262-83f9-787557be91cc",
+      "name": "¿Tiene correo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Leer puntos cliente').first().json.correo }}",
+        "subject": "=Factura de tu pedido {{ $('Leer pedido PEDIDOS').first().json.id_pedido }} - Cafetería Institucional",
+        "message": "=<h2>Factura electrónica</h2><p>Gracias por tu pedido en la Cafetería Institucional. Tu pedido ya fue <strong>ENTREGADO</strong>.</p><p><strong>Número de pedido:</strong> {{ $('Leer pedido PEDIDOS').first().json.id_pedido }}<br><strong>Fecha:</strong> {{ $('Leer pedido PEDIDOS').first().json.fecha }} {{ $('Leer pedido PEDIDOS').first().json.hora }}<br><strong>Estado:</strong> Entregado</p><p><strong>Detalle del pedido:</strong></p><pre style=\"font-family:inherit;white-space:pre-wrap;\">{{ $('Leer pedido PEDIDOS').first().json.detalles_pedido }}</pre><p><strong>Método de pago:</strong> {{ $('Leer pedido PEDIDOS').first().json.metodo_pago }}<br><strong>Total pagado:</strong> ${{ $('Leer pedido PEDIDOS').first().json.total_pago }}</p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "d4e9cc5f-fe26-4b1d-ba80-6f8c9928d3a4",
+      "name": "Enviar Factura",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        192
+      ],
+      "webhookId": "d85c69a4-9853-4c21-a6aa-c3fd1703d430",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "HUBjkYQ3nlQa1V3y",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Parsear Callback').first().json.cliente_id }}",
+        "text": "=🧾 Hemos enviado la factura de tu pedido {{ $('Leer pedido PEDIDOS').first().json.id_pedido }} al correo *{{ $('Leer puntos cliente').first().json.correo }}*.\n\n¡Gracias por tu compra!",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "1d0c32ae-f363-463d-97ac-fae706e94261",
+      "name": "Notificar factura enviada",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        192
+      ],
+      "webhookId": "b8e86c79-f1d6-4a0d-abb3-22bec2a98365",
+      "credentials": {
+        "telegramApi": {
+          "id": "5pOHmphsObp2MzNr",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## DeliveryBot - Cocina (Admin)\nBot exclusivo para la cocina/administrador (token propio).\n\nRecibe los avisos de nuevos pedidos con botones de estado (los envía el sub-flujo Confirmar Pedido) y procesa los clics:\n- Responde el callback al bot de cocina.\n- Actualiza el estado en PEDIDOS.\n- Actualiza pantalla_actual en SESSIONS con el nuevo estado.\n- Notifica al CLIENTE por el bot de clientes.\n- Si es ENTREGADO: agradece con los puntos actuales, lee el correo del cliente en USUARIOS, y si tiene correo envía la factura y avisa por Telegram.",
+        "height": 440,
+        "width": 400,
+        "color": 4
+      },
+      "id": "fe174fe6-7265-41be-97f1-f1755b6469e3",
+      "name": "Nota Cocina",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -896,
+        256
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger Cocina": {
+      "main": [
+        [
+          {
+            "node": "¿Es botón de estado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Es botón de estado?": {
+      "main": [
+        [
+          {
+            "node": "Parsear Callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parsear Callback": {
+      "main": [
+        [
+          {
+            "node": "Confirmar a Cocina",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirmar a Cocina": {
+      "main": [
+        [
+          {
+            "node": "Actualizar estado PEDIDOS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Actualizar estado PEDIDOS": {
+      "main": [
+        [
+          {
+            "node": "Actualizar SESSIONS estado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Actualizar SESSIONS estado": {
+      "main": [
+        [
+          {
+            "node": "Notificar al Cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notificar al Cliente": {
+      "main": [
+        [
+          {
+            "node": "¿Estado Entregado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Estado Entregado?": {
+      "main": [
+        [
+          {
+            "node": "Leer pedido PEDIDOS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer pedido PEDIDOS": {
+      "main": [
+        [
+          {
+            "node": "Leer puntos cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer puntos cliente": {
+      "main": [
+        [
+          {
+            "node": "Agradecer al Cliente",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "¿Tiene correo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Tiene correo?": {
+      "main": [
+        [
+          {
+            "node": "Enviar Factura",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar Factura": {
+      "main": [
+        [
+          {
+            "node": "Notificar factura enviada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "0922577a-02be-423b-bf2f-ae722d4abfc2",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ba3f71a18e7d861867fec961ae047865d6c59111b792ae3d524355d1db6a9748"
+  },
+  "nodeGroups": [],
+  "id": "uEZj7hFwzpRsIMdu",
+  "tags": []
+}
